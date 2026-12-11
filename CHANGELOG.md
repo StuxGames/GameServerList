@@ -8,6 +8,13 @@ This project is in its pre-stable stage and uses [Semantic Versioning](https://s
 release will be its first [Date Versioning](https://datevers.ing) release (`vYY.MM.DD`, the UTC release date), and every
 release after it will be too.
 
+## v0.1.1 - 2026-12-11
+
+### Fixed
+
+- The Docker image builds again: it's built and run on Debian 12 (bookworm) with Rust 1.99. Debian 11's package
+  mirrors no longer had the packages the image installs, so every build had been failing
+
 ## v0.1.0 - 2026-12-11
 
 The first numbered release, after the server list had been running unversioned for Flappie Race.
