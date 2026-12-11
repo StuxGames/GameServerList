@@ -1,3 +1,5 @@
+<p align="center"><img src="https://global.media.stux.games/logo.png" height="80" alt="Stux.Games"></p>
+
 # Game Server List - Generic Server Browser API
 
 This repo contains a generic game server list written in Rust with the Axum framework which can be
@@ -5,10 +7,8 @@ used as an API for in-game server browsers. Uses WebSockets to connect new game 
 their state in real time. This should work with any game engine as long as it's able to send HTTP
 requests and start WebSocket connections.
 
-Originally written for the open source game
-[Flappie Race](https://github.com/StuxGames/FlappieRace).
-Used as part of the [Flappie Race Backend](https://github.com/StuxGames/FlappieRaceBackend) which
-contains other microservices for the game.
+Originally written for Stux.Games' multiplayer game Flappie Race ([stux.games](https://stux.games)), where it runs
+alongside [GameServerManager](https://github.com/StuxGames/GameServerManager).
 
 ## Features
 - Automatically detects IP addresses of new game servers to stop them spoofing their IP.
@@ -31,35 +31,37 @@ contains other microservices for the game.
   - Can send more payloads to update game stats
   - See below for more details.
 
-## Client Usage in Godot
-This is how to use the API with Godot, but should work similarly for other game engines. Expects
-messages to be sent in JSON format.
-A fully working component that implements this (including automatic reconnection) can be found in
-the [Flappie Race repo here](https://github.com/StuxGames/FlappieRace/blob/main/server/server_list_handler.gd).
+## Client Usage in Godot 4
+This is how to use the API from a game server made with Godot 4; other game engines work the same way. Messages are
+JSON, sent as WebSocket **text** messages.
 
-### 1. Starting the WebSocket Connection
-```py
-    # Create WebSocket client and connect from the game server
-    var client = WebSocketClient.new()
-    var url = <URL to your server list>
-    var result = client.connect_to_url(url, ["json"], false)
-    assert(result == OK)
-    # IMPORTANT: Must use text mode for the WebSocket!
-    client.get_peer(1).set_write_mode(WebSocketPeer.WRITE_MODE_TEXT)
+1. Connect a WebSocket to `<your server list URL>/api/list/ws` with the subprotocol `json`
+2. Once it's open, send the server's details: `{"name": <server name>, "tls": <bool>, "port": <int>}`
+3. Whenever the player count changes, send `{"players": <int>}`
 
-    # Send initial info to the server list so it can create an entry
-    var game_info := {"name": game_name, "tls": use_tls, "port": game_port}
-	result := client.get_peer(1).put_packet(to_json(game_info).to_utf8())
-	assert(result == OK)
+```gdscript
+var ws := WebSocketPeer.new()
+var announced := false
+
+func _ready() -> void:
+    ws.supported_protocols = PackedStringArray(["json"])
+    var err := ws.connect_to_url("wss://list.example.com/api/list/ws")
+    assert(err == OK)
+
+func _process(_delta: float) -> void:
+    ws.poll()
+    if ws.get_ready_state() == WebSocketPeer.STATE_OPEN and not announced:
+        announced = true
+        # 1. Create this server's entry in the list
+        ws.send_text(JSON.stringify({"name": server_name, "tls": use_tls, "port": port}))
+
+# 2. Call this whenever someone joins or leaves
+func update_players(count: int) -> void:
+    ws.send_text(JSON.stringify({"players": count}))
 ```
 
-### 2. Updating Game Stats
-```py
-    # This will update the player count in the server list for the current game
-    var game_stats = {"players": value}
-    var result := client.get_peer(1).put_packet(to_json(game_stats).to_utf8())
-    assert(result == OK)
-```
+If the connection closes (`get_ready_state()` becomes `STATE_CLOSED`), connect again and resend the server's details.
+
 ## Running the Server List
 Can either be compiled and run standalone or through the Docker images provided on Dockerhub at
 [`stuxgames/gameserverlist`](https://hub.docker.com/repository/docker/stuxgames/gameserverlist/general).
@@ -79,3 +81,9 @@ First ensure you have Rust and cargo installed on your system and then use:
 ```bash
 cargo run
 ```
+
+## Versioning
+
+This project is in its pre-stable stage and uses [Semantic Versioning](https://semver.org) on `0.x.y`; its first stable
+release will be its first [Date Versioning](https://datevers.ing) release. See [CHANGELOG.md](CHANGELOG.md) for every
+release and [CONTRIBUTING.md](CONTRIBUTING.md) for how releases and the `test` → `staging` → `main` branches work.
